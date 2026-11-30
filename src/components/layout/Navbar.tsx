@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
-import { useSystemConfig } from '../../contexts/SystemConfigContext';
+import { INSTITUTION } from '../../utils/constants';
 import {
   Store,
   Wallet,
@@ -23,21 +23,12 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const { items: cartItems, getSubtotal } = useCart();
-  const { getConfig } = useSystemConfig();
   const location = useLocation();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const totalCartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const subtotal = getSubtotal();
-
-  const institutionName = getConfig('institution.name', 'IFNMG • CAMPUS SALINAS');
-  const portalName = getConfig('institution.portal_name', 'IFNMG.EXPRESS');
-  const portalSubtitle = getConfig(
-    'institution.portal_subtitle',
-    'Portal Institucional de Pagamentos & Tíquetes'
-  );
-  const systemVersion = getConfig('system.version', 'v3.0');
 
   const isActive = (path: string) =>
     location.pathname === path || (path === '/admin' && location.pathname.startsWith('/admin'));
@@ -50,21 +41,23 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b-3 border-neo-dark shadow-neo-sm">
-      {/* Barra institucional superior alimentada por GET /config/public */}
-      <div className="bg-neo-dark text-white px-4 py-1 text-[11px] font-mono flex justify-between items-center border-b border-slate-800">
+      {/* Barra institucional sóbria */}
+      <div className="bg-neo-dark text-white px-4 py-1.5 text-xs font-mono flex justify-between items-center border-b border-slate-800">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-          <span className="hidden sm:inline font-bold uppercase">{institutionName}</span>
-          <span className="text-slate-400">|</span>
-          <span className="text-emerald-300 font-bold uppercase tracking-wider">
-            Arrecadação Digital STN / PagTesouro
+          <span className="w-2 h-2 bg-emerald-400 rounded-full" />
+          <span className="font-semibold text-slate-200">{INSTITUTION.shortName}</span>
+          <span className="text-slate-600 hidden sm:inline">|</span>
+          <span className="text-slate-300 hidden sm:inline text-[11px]">
+            Arrecadação e Tíquetes • {INSTITUTION.paymentGateway}
           </span>
         </div>
-        <div className="flex items-center gap-3 text-slate-300">
-          <span className="hidden md:inline text-[10px] text-slate-400">
-            Segurança HttpOnly & LGPD
-          </span>
-          <span className="text-[10px] font-bold text-neo-yellow">{systemVersion}</span>
+        <div className="flex items-center gap-3 text-slate-400 text-[11px]">
+          <Link
+            to="/privacidade"
+            className="text-slate-300 hover:text-white underline underline-offset-2 transition-colors"
+          >
+            Termos & Privacidade
+          </Link>
         </div>
       </div>
 
@@ -75,37 +68,37 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
             <Building2 className="w-6 h-6 text-white" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="font-heading font-bold text-lg text-neo-dark tracking-tight leading-none">
-                {portalName}
+                {INSTITUTION.campus}
               </span>
-              <span className="px-1.5 py-0.2 border border-neo-dark text-[9px] font-mono font-bold bg-neo-yellow text-neo-dark uppercase">
-                Digital
+              <span className="px-1.5 py-0.5 border border-neo-dark text-[10px] font-mono font-semibold bg-neo-yellow text-neo-dark">
+                Tíquetes
               </span>
             </div>
-            <p className="text-[10px] font-mono text-slate-500 tracking-tight leading-tight mt-0.5 hidden sm:block">
-              {portalSubtitle}
+            <p className="text-xs font-sans text-slate-600 tracking-tight leading-tight mt-0.5 hidden sm:block">
+              {INSTITUTION.sector}
             </p>
           </div>
         </Link>
 
         {/* Links de navegação desktop */}
-        <nav className="hidden md:flex items-center gap-1.5">
+        <nav className="hidden md:flex items-center gap-2">
           <Link
             to="/store"
-            className={`px-3 py-2 text-xs font-heading font-bold uppercase tracking-wider border-2 transition-all flex items-center gap-1.5 no-underline ${
+            className={`px-3 py-2 text-xs font-heading font-semibold tracking-wide border-2 transition-all flex items-center gap-1.5 no-underline ${
               isActive('/store')
                 ? 'bg-neo-brand text-white border-neo-dark shadow-neo-xs'
                 : 'bg-transparent text-neo-dark border-transparent hover:border-neo-dark hover:bg-slate-100'
             }`}
           >
-            <Store className="w-4 h-4" /> Vitrine / Loja
+            <Store className="w-4 h-4" /> Vitrine
           </Link>
 
           {isAuthenticated && (
             <Link
               to="/dashboard"
-              className={`px-3 py-2 text-xs font-heading font-bold uppercase tracking-wider border-2 transition-all flex items-center gap-1.5 no-underline ${
+              className={`px-3 py-2 text-xs font-heading font-semibold tracking-wide border-2 transition-all flex items-center gap-1.5 no-underline ${
                 isActive('/dashboard')
                   ? 'bg-neo-yellow text-neo-dark border-neo-dark shadow-neo-xs'
                   : 'bg-transparent text-neo-dark border-transparent hover:border-neo-dark hover:bg-slate-100'
@@ -119,23 +112,23 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
             <>
               <Link
                 to="/guiche"
-                className={`px-3 py-2 text-xs font-heading font-bold uppercase tracking-wider border-2 transition-all flex items-center gap-1.5 no-underline ${
+                className={`px-3 py-2 text-xs font-heading font-semibold tracking-wide border-2 transition-all flex items-center gap-1.5 no-underline ${
                   isActive('/guiche')
                     ? 'bg-neo-yellow text-neo-dark border-neo-dark shadow-neo-xs'
                     : 'bg-transparent text-neo-dark border-transparent hover:border-neo-dark hover:bg-slate-100'
                 }`}
               >
-                <UserCheck className="w-4 h-4" /> Guichê POS
+                <UserCheck className="w-4 h-4" /> Balcão da Tesouraria
               </Link>
               <Link
                 to="/admin"
-                className={`px-3 py-2 text-xs font-heading font-bold uppercase tracking-wider border-2 transition-all flex items-center gap-1.5 no-underline ${
+                className={`px-3 py-2 text-xs font-heading font-semibold tracking-wide border-2 transition-all flex items-center gap-1.5 no-underline ${
                   isActive('/admin')
                     ? 'bg-neo-accent text-white border-neo-dark shadow-neo-xs'
                     : 'bg-transparent text-neo-dark border-transparent hover:border-neo-dark hover:bg-slate-100'
                 }`}
               >
-                <ShieldCheck className="w-4 h-4" /> Central Admin
+                <ShieldCheck className="w-4 h-4" /> Gestão & Financeiro
               </Link>
             </>
           )}
@@ -155,7 +148,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
                   {totalCartCount}
                 </span>
               </div>
-              <span className="font-mono font-bold text-xs hidden sm:inline">
+              <span className="num font-mono font-bold text-xs hidden sm:inline">
                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
                   subtotal
                 )}
@@ -170,11 +163,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
                   {displayInitial}
                 </div>
                 <div className="text-left">
-                  <span className="block font-bold text-[11px] text-neo-dark truncate max-w-[150px]">
+                  <span className="block font-semibold text-xs text-neo-dark truncate max-w-[150px]">
                     {displayFullName}
                   </span>
-                  <span className="inline-block px-1 py-0.1 border border-neo-dark text-[8px] font-mono font-bold uppercase bg-neo-yellow text-neo-dark">
-                    {user?.role}
+                  <span className="inline-block px-1 py-0.2 border border-neo-dark text-[9px] font-mono font-semibold bg-neo-yellow text-neo-dark">
+                    {user?.role === 'ADMIN' ? 'Tesouraria / Admin' : 'Aluno / Comensal'}
                   </span>
                 </div>
               </div>
@@ -182,7 +175,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
               <button
                 onClick={logout}
                 className="neo-btn bg-rose-50 text-rose-900 border-rose-950 hover:bg-rose-100 py-2 px-3 shadow-neo-xs flex items-center gap-1.5 cursor-pointer"
-                title="Encerrar sessão segura"
+                title="Encerrar sessão"
               >
                 <LogOut className="w-4 h-4" />
                 <span className="hidden sm:inline">Sair</span>
@@ -217,11 +210,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
             <div className="p-3 bg-slate-50 border-2 border-neo-dark mb-2 flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-mono uppercase text-slate-500 font-bold block">
-                  Sessão Autenticada
+                  Sessão Ativa
                 </span>
-                <span className="font-bold text-xs text-neo-dark">{displayFullName}</span>
+                <span className="font-semibold text-xs text-neo-dark">{displayFullName}</span>
               </div>
-              <span className="px-2 py-0.5 border border-neo-dark text-[9px] font-mono font-bold uppercase bg-neo-yellow">
+              <span className="px-2 py-0.5 border border-neo-dark text-[9px] font-mono font-bold bg-neo-yellow">
                 {user?.role}
               </span>
             </div>
@@ -230,18 +223,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
           <Link
             to="/store"
             onClick={() => setIsMobileMenuOpen(false)}
-            className="flex items-center gap-2 p-2.5 font-heading font-bold text-xs uppercase border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
+            className="flex items-center gap-2 p-2.5 font-heading font-semibold text-xs border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
           >
-            <Store className="w-4 h-4 text-neo-brand" /> Vitrine / Loja Pública
+            <Store className="w-4 h-4 text-neo-brand" /> Vitrine
           </Link>
 
           {isAuthenticated && (
             <Link
               to="/dashboard"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-2 p-2.5 font-heading font-bold text-xs uppercase border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
+              className="flex items-center gap-2 p-2.5 font-heading font-semibold text-xs border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
             >
-              <Wallet className="w-4 h-4 text-neo-yellow" /> Minha Carteira Acadêmica
+              <Wallet className="w-4 h-4 text-neo-yellow" /> Minha Carteira
             </Link>
           )}
 
@@ -250,19 +243,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCart }) => {
               <Link
                 to="/guiche"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center gap-2 p-2.5 font-heading font-bold text-xs uppercase border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
+                className="flex items-center gap-2 p-2.5 font-heading font-semibold text-xs border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
               >
-                <UserCheck className="w-4 h-4 text-neo-yellow" /> Guichê de Atendimento POS
+                <UserCheck className="w-4 h-4 text-neo-yellow" /> Balcão da Tesouraria
               </Link>
               <Link
                 to="/admin"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center gap-2 p-2.5 font-heading font-bold text-xs uppercase border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
+                className="flex items-center gap-2 p-2.5 font-heading font-semibold text-xs border-2 border-neo-dark bg-slate-50 no-underline text-neo-dark"
               >
-                <ShieldCheck className="w-4 h-4 text-neo-accent" /> Central Administrativa
+                <ShieldCheck className="w-4 h-4 text-neo-accent" /> Gestão & Financeiro
               </Link>
             </>
           )}
+
+          <Link
+            to="/privacidade"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="flex items-center gap-2 p-2.5 font-sans text-xs border-2 border-slate-200 bg-white no-underline text-slate-700"
+          >
+            Termos de Uso & Política de Privacidade
+          </Link>
 
           {isAuthenticated ? (
             <button

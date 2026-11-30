@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ShieldCheck,
   X,
@@ -12,6 +13,7 @@ import {
   RefreshCw,
   FileText,
   Layers,
+  Copy,
 } from 'lucide-react';
 import { usePaymentStatus } from '../../hooks/usePaymentStatus';
 import { useToast } from '../../contexts/ToastContext';
@@ -19,6 +21,7 @@ import { api } from '../../services/api';
 
 export interface CheckoutGuideItem {
   paymentId: string;
+  referenceNumber?: number;
   pagtesouroPaymentId?: string;
   amount: number;
   status?: string;
@@ -97,6 +100,7 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
     if (payments && payments.length > 0) {
       initialGuides = payments.map((p) => ({
         paymentId: p.paymentId || (p as any).idPayment || '',
+        referenceNumber: p.referenceNumber,
         pagtesouroPaymentId: p.pagtesouroPaymentId,
         amount: Number(p.amount || 0),
         status: p.status || 'CREATED',
@@ -309,8 +313,10 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
 
   const totalAmount = guides.reduce((acc, g) => acc + Number(g.amount || 0), 0);
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-fade-in">
+  if (!isOpen) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-fade-in">
       <div className="bg-white border-3 border-neo-dark shadow-neo-lg w-full max-w-4xl flex flex-col max-h-[95vh] overflow-hidden relative">
         {/* CABEÇALHO OFICIAL NEO-BRUTALISTA */}
         <div className="p-3.5 sm:p-4 bg-neo-dark text-white border-b-3 border-neo-dark flex items-center justify-between gap-3">
@@ -320,7 +326,7 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-heading font-bold text-xs sm:text-sm uppercase tracking-wider text-white">
+                <h2 className="font-heading font-bold text-xs sm:text-sm text-white">
                   Checkout Oficial • PagTesouro STN
                 </h2>
                 <span className="px-2 py-0.5 bg-emerald-500 text-neo-dark font-mono font-bold text-[10px] uppercase border border-white">
@@ -446,6 +452,11 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
                         <span className="px-2 py-0.5 bg-neo-dark text-white font-mono font-bold text-[10px] uppercase">
                           Guia {index + 1} de {guides.length}
                         </span>
+                        {guide.referenceNumber && (
+                          <span className="px-2 py-0.5 bg-slate-100 border border-neo-dark font-mono font-bold text-[10px] text-neo-dark">
+                            Ref. #{guide.referenceNumber}
+                          </span>
+                        )}
                         {guide.codeService && (
                           <span className="px-2 py-0.5 bg-slate-100 border border-neo-dark font-mono font-bold text-[10px] text-neo-dark">
                             SISGRU #{guide.codeService}
@@ -478,6 +489,26 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
                               {desc}
                             </span>
                           ))}
+                        </div>
+                      )}
+
+                      {guide.paymentId && (
+                        <div className="pt-1.5 flex items-center gap-1.5">
+                          <span className="text-[10px] font-mono text-slate-500">UUID STN:</span>
+                          <span className="text-[10px] font-mono bg-slate-100 border border-slate-300 px-1.5 py-0.5 text-slate-700 truncate max-w-[200px] sm:max-w-[280px]">
+                            {guide.paymentId}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(guide.paymentId);
+                              toast.success('UUID da transação copiado!');
+                            }}
+                            className="p-1 hover:bg-slate-200 border border-slate-300 text-slate-600 cursor-pointer"
+                            title="Copiar UUID da transação"
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
                         </div>
                       )}
                     </div>
@@ -572,7 +603,7 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
 
             {/* BOX DE AVISO SOBREPOSTA ANTES DE SAIR DO PAGAMENTO ATUAL (Sem desmontar o iFrame!) */}
             {exitPromptTarget && (
-              <div className="absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+              <div className="absolute inset-0 z-30 bg-slate-950/85 flex items-center justify-center p-4 animate-fade-in">
                 <div className="max-w-md w-full neo-card bg-white border-3 border-neo-dark p-6 shadow-neo-lg space-y-4">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 bg-neo-yellow border-2 border-neo-dark">
@@ -663,7 +694,7 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="neo-btn-primary py-3 px-8 text-xs font-heading font-bold uppercase tracking-wider cursor-pointer"
+              className="neo-btn-primary py-3 px-8 text-xs font-heading font-bold cursor-pointer"
             >
               Concluir e Acessar Meus Tíquetes
             </button>
@@ -683,6 +714,7 @@ export const PagTesouroPaymentModal: React.FC<PagTesouroPaymentModalProps> = ({
           </span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useAuth, AuthSession } from '../../contexts/AuthContext';
-import { useSystemConfig } from '../../contexts/SystemConfigContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../services/api';
 import { useNavigate, Link } from 'react-router-dom';
@@ -18,10 +17,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Layout } from '../../components/layout/Layout';
+import { INSTITUTION } from '../../utils/constants';
 
 export function LoginPanel() {
   const { login } = useAuth();
-  const { getConfig } = useSystemConfig();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -31,14 +30,11 @@ export function LoginPanel() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Estados do Modal de Recuperação de Senha (LGPD Anti-Enumeração)
+  // Estados do Modal de Recuperação de Senha
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [isSendingReset, setIsSendingReset] = useState(false);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
-
-  const institutionName = getConfig('institution.name', 'IFNMG • Campus Salinas');
-  const resetExpirationMinutes = getConfig('auth.reset_token_expiration_minutes', '15');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,8 +47,6 @@ export function LoginPanel() {
     setIsLoading(true);
 
     try {
-      // O backend define o Cookie seguro HttpOnly ("accessToken") via Set-Cookie
-      // e retorna apenas o AuthSessionDTO ({ name, lastName, role }) sem expor JWT ou CPF.
       const session = await api<AuthSession>('/auth/login', {
         method: 'POST',
         skipAuthRedirect: true,
@@ -63,7 +57,7 @@ export function LoginPanel() {
       });
 
       await login(session);
-      toast.success(`Bem-vindo(a), ${session.name}! Sessão segura HttpOnly iniciada.`);
+      toast.success(`Bem-vindo(a), ${session.name}!`);
 
       if (session.role === 'ADMIN' || (session.role as string) === 'ROLE_ADMIN') {
         navigate('/admin');
@@ -97,7 +91,7 @@ export function LoginPanel() {
         res?.message ||
           'Se o e-mail informado estiver cadastrado em nosso sistema, as instruções de recuperação de senha foram enviadas.'
       );
-      toast.success('Solicitação processada com segurança!');
+      toast.success('Solicitação processada com sucesso.');
     } catch (err: any) {
       toast.error(err.message || 'Erro ao solicitar redefinição de senha.');
     } finally {
@@ -115,20 +109,23 @@ export function LoginPanel() {
               <Building2 className="w-8 h-8 text-neo-dark" />
             </div>
             <h1 className="font-heading font-bold text-2xl text-neo-dark tracking-tight">
-              Acesso Acadêmico
+              Acesso do Aluno e Servidor
             </h1>
             <p className="text-xs text-slate-600 font-sans mt-1">
-              {institutionName} • Arrecadação Digital STN
+              {INSTITUTION.shortName} • {INSTITUTION.sector}
             </p>
-            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 border border-neo-dark text-[10px] font-mono font-bold text-emerald-900">
+            <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 border border-neo-dark text-[11px] text-emerald-950 font-medium">
               <ShieldCheck className="w-3.5 h-3.5 text-neo-brand" />
-              Sessão Protegida por Cookie HttpOnly & LGPD
+              <span>Protegido pela LGPD • </span>
+              <Link to="/privacidade" className="font-bold underline text-emerald-900">
+                Ler Termos
+              </Link>
             </div>
           </div>
 
           {/* Notificação de Erro */}
           {error && (
-            <div className="mb-5 p-3.5 bg-rose-50 border-2 border-rose-950 text-rose-950 font-mono text-xs flex items-center gap-2 animate-fade-in">
+            <div className="mb-5 p-3.5 bg-rose-50 border-2 border-rose-950 text-rose-950 text-xs flex items-center gap-2 animate-fade-in">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 text-rose-600" />
               <span>{error}</span>
             </div>
@@ -137,7 +134,7 @@ export function LoginPanel() {
           {/* Formulário */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-heading font-bold uppercase tracking-wider text-slate-700 mb-1">
+              <label className="block text-xs font-heading font-semibold text-slate-700 mb-1">
                 E-mail Institucional
               </label>
               <div className="relative">
@@ -146,7 +143,7 @@ export function LoginPanel() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="exemplo@ifnmg.edu.br"
+                  placeholder="seu.email@ifnmg.edu.br"
                   className="neo-input neo-input-icon text-xs"
                   disabled={isLoading}
                   autoFocus
@@ -157,8 +154,8 @@ export function LoginPanel() {
 
             <div>
               <div className="flex justify-between items-center mb-1">
-                <label className="block text-[11px] font-heading font-bold uppercase tracking-wider text-slate-700">
-                  Sua Senha
+                <label className="block text-xs font-heading font-semibold text-slate-700">
+                  Senha de Acesso
                 </label>
                 <button
                   type="button"
@@ -167,7 +164,7 @@ export function LoginPanel() {
                     setResetMessage(null);
                     setIsForgotModalOpen(true);
                   }}
-                  className="text-[11px] font-mono font-bold text-neo-brand hover:underline cursor-pointer"
+                  className="text-xs font-mono text-neo-brand hover:underline cursor-pointer"
                 >
                   Esqueceu a senha?
                 </button>
@@ -197,12 +194,12 @@ export function LoginPanel() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full neo-btn-primary py-3 font-heading font-bold uppercase tracking-wider flex items-center justify-center gap-2 mt-4 text-xs shadow-neo-sm cursor-pointer"
+              className="w-full neo-btn-primary py-3 font-heading font-bold text-xs flex items-center justify-center gap-2 mt-4 shadow-neo-sm cursor-pointer"
             >
               {isLoading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Autenticando Sessão Segura...</span>
+                  <span>Entrando no sistema...</span>
                 </>
               ) : (
                 <>
@@ -214,32 +211,32 @@ export function LoginPanel() {
           </form>
 
           {/* Links Auxiliares */}
-          <div className="mt-6 pt-5 border-t-2 border-dashed border-slate-300 text-center text-xs space-y-2">
+          <div className="mt-6 pt-5 border-t-2 border-slate-200 text-center text-xs space-y-2">
             <p className="text-slate-600">
               Não possui conta acadêmica?{' '}
               <Link to="/register" className="font-bold text-neo-brand hover:underline">
                 Cadastre-se aqui
               </Link>
             </p>
-            <p className="text-slate-500 text-[11px]">
-              Deseja adquirir serviços na vitrine pública?{' '}
+            <p className="text-slate-500">
+              Deseja adquirir refeições na vitrine pública?{' '}
               <Link to="/store" className="font-bold text-neo-accent hover:underline">
-                Acessar Vitrine Pública
+                Acessar Vitrine
               </Link>
             </p>
           </div>
         </div>
       </div>
 
-      {/* MODAL DE RECUPERAÇÃO DE SENHA (POST /auth/forgot-password) */}
+      {/* MODAL DE RECUPERAÇÃO DE SENHA */}
       {isForgotModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 animate-fade-in">
           <div className="w-full max-w-md neo-card bg-white border-3 border-neo-dark shadow-neo-lg overflow-hidden">
             <div className="p-4 bg-neo-yellow border-b-3 border-neo-dark flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-neo-dark" />
-                <h2 className="font-heading font-bold text-sm uppercase text-neo-dark">
-                  Recuperação de Senha Institucional
+                <h2 className="font-heading font-bold text-sm text-neo-dark">
+                  Recuperação de Senha
                 </h2>
               </div>
               <button
@@ -254,15 +251,14 @@ export function LoginPanel() {
               {resetMessage ? (
                 <div className="space-y-4">
                   <div className="p-4 bg-emerald-50 border-2 border-neo-dark text-emerald-950 text-xs space-y-2">
-                    <div className="flex items-center gap-2 font-heading font-bold uppercase text-emerald-900">
-                      <CheckCircle2 className="w-5 h-5 text-neo-brand flex-shrink-0" />
-                      <span>Solicitação Registrada (Proteção LGPD)</span>
+                    <div className="flex items-center gap-2 font-heading font-bold text-emerald-900">
+                      <CheckCircle2 className="w-5 h-5 text-neo-brand shrink-0" />
+                      <span>Solicitação Registrada</span>
                     </div>
                     <p className="font-sans leading-relaxed">{resetMessage}</p>
-                    <p className="text-[11px] font-mono text-slate-600 pt-1">
-                      O token de uso único possui validade de {resetExpirationMinutes} minutos. Caso
-                      já possua o token, você também pode informar diretamente na tela de
-                      redefinição.
+                    <p className="text-xs font-mono text-slate-600 pt-1">
+                      O token de uso único possui validade de 15 minutos. Caso já o tenha em mãos,
+                      você pode prosseguir para a tela de redefinição.
                     </p>
                   </div>
 
@@ -273,7 +269,7 @@ export function LoginPanel() {
                         setIsForgotModalOpen(false);
                         navigate('/reset-password');
                       }}
-                      className="flex-1 neo-btn-primary py-2.5 text-xs font-heading font-bold uppercase cursor-pointer"
+                      className="flex-1 neo-btn-primary py-2.5 text-xs font-heading font-bold cursor-pointer"
                     >
                       Já tenho o Token
                     </button>
@@ -289,13 +285,12 @@ export function LoginPanel() {
               ) : (
                 <form onSubmit={handleForgotPassword} className="space-y-4">
                   <p className="text-xs text-slate-600 font-sans leading-relaxed">
-                    Informe seu e-mail acadêmico cadastrado. Enviaremos um link seguro com token de
-                    uso único (válido por {resetExpirationMinutes} minutos) para redefinir sua
-                    senha.
+                    Informe seu e-mail institucional cadastrado. Enviaremos as instruções para
+                    redefinir sua senha com segurança.
                   </p>
 
                   <div>
-                    <label className="block text-[11px] font-heading font-bold uppercase text-slate-700 mb-1">
+                    <label className="block text-xs font-heading font-semibold text-slate-700 mb-1">
                       E-mail Cadastrado *
                     </label>
                     <input
@@ -321,9 +316,9 @@ export function LoginPanel() {
                     <button
                       type="submit"
                       disabled={isSendingReset}
-                      className="neo-btn-primary py-2.5 px-5 text-xs font-heading font-bold uppercase cursor-pointer"
+                      className="neo-btn-primary py-2.5 px-5 text-xs font-heading font-bold cursor-pointer"
                     >
-                      {isSendingReset ? 'Enviando...' : 'Enviar Link de Recuperação'}
+                      {isSendingReset ? 'Enviando...' : 'Enviar Instruções'}
                     </button>
                   </div>
                 </form>

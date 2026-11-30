@@ -1,4 +1,4 @@
-# 🏛️ IFNMG Express Moderno - Frontend Web (`tcc-web`)
+# 🏛️ Sistema de Arrecadação e Tíquetes IFNMG - Frontend Web (`tcc-web`)
 
 Interface web SPA (React 18 + TypeScript + Vite + Tailwind CSS) do sistema de arrecadação de receitas públicas e carteira digital de tíquetes integrado ao **PagTesouro (STN)**.
 

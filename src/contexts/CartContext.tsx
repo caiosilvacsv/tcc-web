@@ -1,17 +1,20 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export interface CartItem {
-  id: string;
+  id: number | string;
   name: string;
   price: number; // Armazenado em REAIS (ex: 2.50). Convertido em centavos no back.
   quantity: number;
+  color?: string;
+  category?: string;
+  codeService?: string;
 }
 
 interface CartContextType {
   items: CartItem[];
   addItem: (item: Omit<CartItem, 'quantity'>) => void;
-  removeItem: (itemId: string) => void;
-  updateQuantity: (itemId: string, quantity: number) => void;
+  removeItem: (itemId: number | string) => void;
+  updateQuantity: (itemId: number | string, quantity: number) => void;
   clearCart: () => void;
   getSubtotal: () => number;
 }
@@ -49,11 +52,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
-  const removeItem = (itemId: string) => {
+  const removeItem = (itemId: number | string) => {
     setItems((prevItems) => prevItems.filter((item) => item.id !== itemId));
   };
 
-  const updateQuantity = (itemId: string, quantity: number) => {
+  const updateQuantity = (itemId: number | string, quantity: number) => {
     setItems((prevItems) =>
       prevItems.map((item) =>
         item.id === itemId ? { ...item, quantity: Math.max(1, quantity) } : item

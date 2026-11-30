@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { useSystemConfig } from '../../contexts/SystemConfigContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,7 +12,6 @@ import {
   Search,
   BarChart3,
   Users,
-  Settings,
   RefreshCw,
   Activity,
   DollarSign,
@@ -21,13 +20,10 @@ import {
   ShieldCheck,
   UserCheck,
   UserX,
-  Save,
   X,
   Palette,
   Image as ImageIcon,
   RotateCcw,
-  Eye,
-  EyeOff,
 } from 'lucide-react';
 import { Layout } from '../../components/layout/Layout';
 import { formatCpf } from '../../utils/cpf';
@@ -79,33 +75,16 @@ interface PageResponse<T> {
   last?: boolean;
 }
 
-interface SystemConfigItem {
-  configKey: string;
-  configValue: string;
-  description?: string;
-  updatedAt?: string;
-}
-
 export function AdminProducts() {
   const { user, isAuthenticated } = useAuth();
-  const { getConfig, refreshConfigs } = useSystemConfig();
   const toast = useToast();
   const navigate = useNavigate();
 
-  const presetColors = useMemo(() => {
-    const raw = getConfig(
-      'ui.product_preset_colors',
-      '#10B981,#F59E0B,#3B82F6,#EF4444,#8B5CF6,#EC4899'
-    );
-    return raw
-      .split(',')
-      .map((c) => c.trim())
-      .filter(Boolean);
-  }, [getConfig]);
+  const presetColors = ['#10B981', '#F59E0B', '#3B82F6', '#EF4444', '#047857', '#B45309'];
 
   // Aba ativa da Central Administrativa
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'DASHBOARD' | 'PRODUCTS' | 'USERS' | 'CONFIG'
+    'DASHBOARD' | 'PRODUCTS' | 'USERS'
   >('DASHBOARD');
 
   // Monitor de Saúde (/actuator/health)
@@ -152,20 +131,6 @@ export function AdminProducts() {
   const [userTotalElements, setUserTotalElements] = useState(0);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
-
-  // =========================================================================
-  // ESTADOS ABA 4: CONFIGURAÇÕES DINÂMICAS (GET /config & PUT /config/{key})
-  // =========================================================================
-  const [configs, setConfigs] = useState<SystemConfigItem[]>([]);
-  const [editedConfigs, setEditedConfigs] = useState<Record<string, string>>({});
-  const [editedDescriptions, setEditedDescriptions] = useState<Record<string, string>>({});
-  const [revealedSecretKeys, setRevealedSecretKeys] = useState<Record<string, boolean>>({});
-  const [isLoadingConfigs, setIsLoadingConfigs] = useState(false);
-  const [savingConfigKey, setSavingConfigKey] = useState<string | null>(null);
-  const [newConfigKey, setNewConfigKey] = useState('');
-  const [newConfigValue, setNewConfigValue] = useState('');
-  const [newConfigDescription, setNewConfigDescription] = useState('');
-  const [isCreatingConfig, setIsCreatingConfig] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'ADMIN') {
@@ -237,28 +202,6 @@ export function AdminProducts() {
     [userSearch, userPage, toast]
   );
 
-  // Carrega configurações dinâmicas (/config)
-  const fetchConfigs = useCallback(async () => {
-    setIsLoadingConfigs(true);
-    try {
-      const data = await api<SystemConfigItem[]>('/config');
-      const list = Array.isArray(data) ? data : [];
-      setConfigs(list);
-      const initialMap: Record<string, string> = {};
-      const initialDescMap: Record<string, string> = {};
-      list.forEach((c) => {
-        initialMap[c.configKey] = c.configValue;
-        initialDescMap[c.configKey] = c.description || '';
-      });
-      setEditedConfigs(initialMap);
-      setEditedDescriptions(initialDescMap);
-    } catch (err: any) {
-      toast.error(err.message || 'Erro ao carregar configurações dinâmicas.');
-    } finally {
-      setIsLoadingConfigs(false);
-    }
-  }, [toast]);
-
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'ADMIN') return;
     checkHealth();
@@ -269,10 +212,8 @@ export function AdminProducts() {
   useEffect(() => {
     if (activeAdminTab === 'USERS') {
       fetchUsers(userSearch, userPage);
-    } else if (activeAdminTab === 'CONFIG') {
-      fetchConfigs();
     }
-  }, [activeAdminTab, userPage, fetchUsers, fetchConfigs, userSearch]);
+  }, [activeAdminTab, userPage, fetchUsers, userSearch]);
 
   // Sincronização manual de pagamento com a STN (POST /admin/payments/{paymentId}/sync)
   const handleSyncPayment = async (e: React.FormEvent) => {
@@ -414,12 +355,12 @@ export function AdminProducts() {
     }
   };
 
-  // Alterar Role de Usuário (PATCH /users/{id}/role)
+  // Alterar Role de Usuário (PATCH /users/{cpf}/role)
   const handleToggleUserRole = async (u: AdminUserDTO) => {
     const nextRole = u.role === 'ADMIN' ? 'USER' : 'ADMIN';
     setUpdatingUserId(u.id);
     try {
-      await api(`/users/${u.id}/role`, {
+      await api(`/users/${u.cpf}/role`, {
         method: 'PATCH',
         body: JSON.stringify({ role: nextRole }),
       });
@@ -432,12 +373,12 @@ export function AdminProducts() {
     }
   };
 
-  // Alterar Status Ativo/Inativo de Usuário (PATCH /users/{id}/status)
+  // Alterar Status Ativo/Inativo de Usuário (PATCH /users/{cpf}/status)
   const handleToggleUserStatus = async (u: AdminUserDTO) => {
     const nextActive = !u.active;
     setUpdatingUserId(u.id);
     try {
-      await api(`/users/${u.id}/status`, {
+      await api(`/users/${u.cpf}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ active: nextActive }),
       });
@@ -447,56 +388,6 @@ export function AdminProducts() {
       toast.error(err.message || 'Operação bloqueada pelas regras de segurança.');
     } finally {
       setUpdatingUserId(null);
-    }
-  };
-
-  // Salvar Configuração Dinâmica (PUT /config/{key})
-  const handleSaveConfig = async (key: string) => {
-    const value = editedConfigs[key] ?? '';
-    const description = editedDescriptions[key];
-    setSavingConfigKey(key);
-    try {
-      await api(`/config/${encodeURIComponent(key)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ value, description }),
-      });
-      await refreshConfigs();
-      toast.success(`Parâmetro "${key}" atualizado em tempo real!`);
-      fetchConfigs();
-    } catch (err: any) {
-      toast.error(err.message || 'Erro ao atualizar configuração.');
-    } finally {
-      setSavingConfigKey(null);
-    }
-  };
-
-  // Criar Novo Parâmetro de Configuração Dinâmica (PUT /config/{key})
-  const handleCreateConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const key = newConfigKey.trim();
-    if (!key) {
-      toast.error('Informe a chave do parâmetro (ex: order.abandoned_days).');
-      return;
-    }
-    setIsCreatingConfig(true);
-    try {
-      await api(`/config/${encodeURIComponent(key)}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          value: newConfigValue.trim(),
-          description: newConfigDescription.trim() || 'Configuração dinâmica',
-        }),
-      });
-      await refreshConfigs();
-      toast.success(`Parâmetro "${key}" registrado com sucesso!`);
-      setNewConfigKey('');
-      setNewConfigValue('');
-      setNewConfigDescription('');
-      fetchConfigs();
-    } catch (err: any) {
-      toast.error(err.message || 'Erro ao cadastrar parâmetro de configuração.');
-    } finally {
-      setIsCreatingConfig(false);
     }
   };
 
@@ -607,18 +498,6 @@ export function AdminProducts() {
             <span>3. Gestão de Usuários</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveAdminTab('CONFIG')}
-            className={`px-4 py-2.5 text-xs font-heading font-bold uppercase border-2 border-neo-dark flex items-center gap-2 cursor-pointer transition-all ${
-              activeAdminTab === 'CONFIG'
-                ? 'bg-neo-dark text-white shadow-neo-xs'
-                : 'bg-white text-neo-dark hover:bg-slate-100'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-            <span>4. Configurações Dinâmicas</span>
-          </button>
         </div>
 
         {/* =====================================================================
@@ -726,7 +605,7 @@ export function AdminProducts() {
               {/* Ferramenta de Sincronização Forçada com a STN */}
               <div className="neo-card p-6 bg-white border-3 space-y-4">
                 <h3 className="font-heading font-bold text-sm uppercase text-neo-dark border-b-2 border-neo-dark pb-2">
-                  ⚡ Conciliação Bancária Forçada com a STN (POST /admin/payments/:id/sync)
+                  Conciliação Bancária com a STN (POST /admin/payments/:id/sync)
                 </h3>
                 <p className="text-xs text-slate-600 font-sans leading-relaxed">
                   Caso um contribuinte tenha acabado de pagar uma guia e o webhook governamental
@@ -1059,221 +938,12 @@ export function AdminProducts() {
             </div>
           </div>
         )}
-
-        {/* =====================================================================
-            ABA 4: CONFIGURAÇÕES DINÂMICAS DO SISTEMA (GET /config & PUT /config/:key)
-           ===================================================================== */}
-        {activeAdminTab === 'CONFIG' && (
-          <div className="space-y-6">
-            {/* Formulário para Adicionar / Cadastrar Novo Parâmetro Dinâmico */}
-            <div className="neo-card p-6 bg-white border-3 space-y-4">
-              <div className="pb-3 border-b-2 border-neo-dark flex justify-between items-center">
-                <div>
-                  <h2 className="font-heading font-bold text-base uppercase text-neo-dark flex items-center gap-2">
-                    <Plus className="w-4 h-4 text-neo-brand" /> Adicionar Novo Parâmetro de
-                    Configuração
-                  </h2>
-                  <p className="text-xs text-slate-600 font-sans">
-                    Registre uma nova chave operacional ou institucional diretamente no banco de
-                    dados e no cache da API.
-                  </p>
-                </div>
-              </div>
-
-              <form
-                onSubmit={handleCreateConfig}
-                className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
-              >
-                <div>
-                  <label className="block text-[11px] font-heading font-bold uppercase text-slate-700 mb-1">
-                    Chave (configKey) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newConfigKey}
-                    onChange={(e) => setNewConfigKey(e.target.value)}
-                    placeholder="Ex: institution.phone"
-                    className="neo-input font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-heading font-bold uppercase text-slate-700 mb-1">
-                    Valor (configValue) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newConfigValue}
-                    onChange={(e) => setNewConfigValue(e.target.value)}
-                    placeholder="Valor da configuração"
-                    className="neo-input font-mono text-xs"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <div className="flex-1">
-                    <label className="block text-[11px] font-heading font-bold uppercase text-slate-700 mb-1">
-                      Descrição
-                    </label>
-                    <input
-                      type="text"
-                      value={newConfigDescription}
-                      onChange={(e) => setNewConfigDescription(e.target.value)}
-                      placeholder="Finalidade do parâmetro"
-                      className="neo-input text-xs"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={isCreatingConfig}
-                    className="neo-btn-primary py-2.5 px-4 text-xs font-heading font-bold uppercase self-end cursor-pointer"
-                  >
-                    {isCreatingConfig ? 'Criando...' : 'Adicionar'}
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            {/* Lista de Parâmetros Ativos vindos de GET /config */}
-            <div className="neo-card p-6 bg-white border-3 space-y-4">
-              <div className="pb-3 border-b-2 border-neo-dark flex flex-wrap justify-between items-center gap-2">
-                <div>
-                  <h2 className="font-heading font-bold text-base uppercase text-neo-dark">
-                    ⚙️ Parâmetros Operacionais & Institucionais ({configs.length} ativos)
-                  </h2>
-                  <p className="text-xs text-slate-600 font-sans">
-                    Qualquer alteração salva aqui atualiza imediatamente o banco PostgreSQL, os
-                    serviços do Back-end e a interface do portal sem reiniciar o servidor.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={fetchConfigs}
-                  disabled={isLoadingConfigs}
-                  className="neo-btn bg-white hover:bg-slate-100 py-1.5 px-3 text-xs font-mono flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingConfigs ? 'animate-spin' : ''}`} />
-                  <span>Recarregar</span>
-                </button>
-              </div>
-
-              {isLoadingConfigs ? (
-                <p className="py-10 text-center font-mono text-xs text-slate-500">
-                  Carregando parâmetros do sistema...
-                </p>
-              ) : (
-                <div className="space-y-4">
-                  {configs.map((cfg) => {
-                    const isSensitive = cfg.configKey.toLowerCase().includes('token');
-                    const isRevealed = !!revealedSecretKeys[cfg.configKey];
-
-                    return (
-                      <div
-                        key={cfg.configKey}
-                        className="p-4 bg-slate-50 border-2 border-neo-dark space-y-2.5"
-                      >
-                        <div className="flex flex-wrap justify-between items-center gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 bg-neo-dark text-neo-yellow font-mono font-bold text-xs">
-                              {cfg.configKey}
-                            </span>
-                            {isSensitive && (
-                              <span className="px-1.5 py-0.5 bg-rose-100 text-rose-900 border border-rose-950 font-mono text-[10px] font-bold uppercase">
-                                Sensível / Protegido
-                              </span>
-                            )}
-                          </div>
-                          {cfg.updatedAt && (
-                            <span className="text-[10px] font-mono text-slate-500">
-                              Última atualização: {new Date(cfg.updatedAt).toLocaleString('pt-BR')}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 pt-1 items-end">
-                          <div className="lg:col-span-5">
-                            <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
-                              Descrição do Parâmetro
-                            </label>
-                            <input
-                              type="text"
-                              value={editedDescriptions[cfg.configKey] ?? cfg.description ?? ''}
-                              onChange={(e) =>
-                                setEditedDescriptions((prev) => ({
-                                  ...prev,
-                                  [cfg.configKey]: e.target.value,
-                                }))
-                              }
-                              className="neo-input text-xs bg-white"
-                            />
-                          </div>
-
-                          <div className="lg:col-span-5 relative">
-                            <label className="block text-[10px] font-mono uppercase text-slate-500 mb-1">
-                              Valor em Tempo de Execução
-                            </label>
-                            <input
-                              type={isSensitive && !isRevealed ? 'password' : 'text'}
-                              value={editedConfigs[cfg.configKey] ?? cfg.configValue}
-                              onChange={(e) =>
-                                setEditedConfigs((prev) => ({
-                                  ...prev,
-                                  [cfg.configKey]: e.target.value,
-                                }))
-                              }
-                              placeholder={
-                                isSensitive ? 'Deixe vazio para usar o token do ambiente (.env)' : ''
-                              }
-                              className="neo-input font-mono text-xs bg-white pr-9"
-                            />
-                            {isSensitive && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setRevealedSecretKeys((prev) => ({
-                                    ...prev,
-                                    [cfg.configKey]: !prev[cfg.configKey],
-                                  }))
-                                }
-                                className="absolute right-2.5 bottom-2.5 text-slate-500 hover:text-neo-dark cursor-pointer"
-                                title={isRevealed ? 'Ocultar token' : 'Exibir token'}
-                              >
-                                {isRevealed ? (
-                                  <EyeOff className="w-4 h-4" />
-                                ) : (
-                                  <Eye className="w-4 h-4" />
-                                )}
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="lg:col-span-2">
-                            <button
-                              type="button"
-                              disabled={savingConfigKey === cfg.configKey}
-                              onClick={() => handleSaveConfig(cfg.configKey)}
-                              className="w-full neo-btn-primary py-2.5 px-3 text-xs font-heading font-bold uppercase flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              <Save className="w-4 h-4" />
-                              <span>
-                                {savingConfigKey === cfg.configKey ? 'Salvando...' : 'Salvar'}
-                              </span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
+
       {/* MODAL DE CRIAÇÃO / EDIÇÃO DE PRODUTO (COM COLOR E IMAGEURL) */}
-      {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+      {isProductModalOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
           <div className="w-full max-w-lg neo-card bg-white border-3 border-neo-dark overflow-hidden">
             <div className="p-4 bg-neo-yellow border-b-3 border-neo-dark flex justify-between items-center">
               <h3 className="font-heading font-bold text-sm uppercase text-neo-dark">
@@ -1356,7 +1026,7 @@ export function AdminProducts() {
                     <Palette className="w-3.5 h-3.5 inline mr-1" /> Cor Visual do Card
                   </label>
                   <div className="flex items-center gap-1.5">
-                    {presetColors.map((hex) => (
+                    {presetColors.map((hex: string) => (
                       <button
                         key={hex}
                         type="button"
@@ -1431,7 +1101,8 @@ export function AdminProducts() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </Layout>
   );

@@ -112,7 +112,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(minimalUser));
 
     // Hidrata dados completos (id, email, cpf) via cookie HttpOnly em background
-    await refreshProfile();
+    try {
+      await refreshProfile();
+    } catch {
+      // Preserva a sessão mínima autenticada mesmo se a hidratação falhar
+    }
   };
 
   /**
@@ -157,7 +161,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshProfile,
       }}
     >
-      {!isLoading && children}
+      {isLoading ? (
+        <div className="min-h-screen bg-neo-bg flex flex-col items-center justify-center p-4">
+          <div className="w-12 h-12 border-4 border-neo-dark border-t-neo-brand rounded-full animate-spin mb-4" />
+          <p className="font-heading font-bold text-sm text-neo-dark tracking-wide">
+            Carregando Sistema IFNMG...
+          </p>
+        </div>
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 };

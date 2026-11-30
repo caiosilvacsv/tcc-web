@@ -222,15 +222,23 @@ export function RegisterPanel() {
               </div>
             </div>
 
+            <p className="text-[11px] text-slate-600 mt-2">
+              Ao se cadastrar, você concorda com os{' '}
+              <Link to="/privacidade" className="font-bold underline text-neo-brand">
+                Termos de Uso e Política de Privacidade
+              </Link>{' '}
+              do IFNMG Campus Salinas.
+            </p>
+
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full neo-btn-primary py-3 font-heading font-bold uppercase tracking-wider flex items-center justify-center gap-2 mt-6 text-xs shadow-neo-sm cursor-pointer"
+              className="w-full neo-btn-primary py-3 font-heading font-bold flex items-center justify-center gap-2 mt-4 text-xs shadow-neo-sm cursor-pointer"
             >
               {isLoading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Registrando Sessão HttpOnly...</span>
+                  <span>Criando sua conta...</span>
                 </>
               ) : (
                 <>

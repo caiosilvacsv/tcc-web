@@ -159,7 +159,7 @@ export function ResetPasswordPanel() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full neo-btn-primary py-3 text-xs font-heading font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full neo-btn-primary py-3 text-xs font-heading font-bold cursor-pointer"
               >
                 {isSubmitting ? 'Salvando Nova Senha...' : 'Confirmar Nova Senha'}
               </button>

@@ -1,26 +1,23 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCart } from '../../contexts/CartContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { useSystemConfig } from '../../contexts/SystemConfigContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
+import { INSTITUTION, getCategoryLabel, getCategoryColor } from '../../utils/constants';
 import {
   ShoppingCart,
   Package,
   Trash2,
   ArrowRight,
   LogIn,
-  CheckCircle2,
   ShieldAlert,
-  CreditCard,
   Search,
   Sparkles,
   QrCode,
   ShieldCheck,
   Building,
   AlertTriangle,
-  X,
   Clock,
 } from 'lucide-react';
 import { isValidCpf, formatCpf, cleanCpf } from '../../utils/cpf';
@@ -31,13 +28,14 @@ import {
 } from '../../components/payment/PagTesouroPaymentModal';
 
 interface Product {
-  id: string;
+  id: number;
   title: string;
   price: number;
   active: boolean;
   description?: string;
   codeService: string;
   category: string;
+  categoryDisplayName?: string;
   imageUrl?: string;
   color?: string;
 }
@@ -52,25 +50,17 @@ interface OrderResponse {
   id: string;
 }
 
-
-
 export function ProductStore() {
   const { items: cartItems, addItem, removeItem, updateQuantity, clearCart, getSubtotal } =
     useCart();
   const { user, isAuthenticated } = useAuth();
-  const { getConfig } = useSystemConfig();
   const toast = useToast();
   const navigate = useNavigate();
 
-  const institutionName = getConfig('institution.name', 'IFNMG • Campus Salinas');
-  const heroTitle = getConfig(
-    'institution.hero_title',
-    'Arrecadação Pública Digital & Tíquetes Acadêmicos'
-  );
-  const heroDescription = getConfig(
-    'institution.hero_description',
-    'Adquira refeições para o refeitório institucional ou efetue a quitação de taxas com liquidação em tempo real via PIX, Cartão ou GRU diretamente pelo PagTesouro.'
-  );
+  const institutionName = INSTITUTION.shortName;
+  const heroTitle = 'Arrecadação e Tíquetes • IFNMG Campus Salinas';
+  const heroDescription =
+    'Emissão oficial de tíquetes para o Refeitório Institucional e quitação de taxas da Tesouraria via PagTesouro (STN). Pagamento seguro por PIX, Cartão ou Boleto GRU.';
 
   // Catálogo e Categorias vindos 100% do Backend
   const [products, setProducts] = useState<Product[]>([]);
@@ -167,7 +157,7 @@ export function ProductStore() {
         // Submissão unificada do carrinho: única requisição POST /orders com itens e quantidades (sem CPF)
         const orderPayload = {
           itemsList: cartItems.map((item) => ({
-            productId: item.id,
+            productId: Number(item.id),
             quantity: item.quantity,
           })),
         };
@@ -225,7 +215,7 @@ export function ProductStore() {
           method: 'POST',
           skipAuthRedirect: true,
           body: JSON.stringify({
-            productId: firstItem.id,
+            productId: Number(firstItem.id),
             quantity: firstItem.quantity,
             contributorCpfCnpj: cpfLimpo,
             contributorName: contributorName.trim().slice(0, 45),
@@ -253,7 +243,7 @@ export function ProductStore() {
         c.key.toUpperCase() === categoryKey?.toUpperCase() ||
         c.value.toUpperCase() === categoryKey?.toUpperCase()
     );
-    return found ? found.displayName : categoryKey;
+    return found ? found.displayName : getCategoryLabel(categoryKey);
   };
 
   const filteredProducts = useMemo(() => {
@@ -282,10 +272,10 @@ export function ProductStore() {
             <div className="max-w-2xl space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="neo-badge bg-neo-yellow text-neo-dark border-neo-dark">
-                  🏛️ Portal de Serviços Oficiais
+                  Portal de Serviços Oficiais
                 </span>
                 <span className="neo-badge bg-neo-brand-light text-emerald-900 border-neo-dark">
-                  ⚡ PagTesouro STN
+                  PagTesouro STN
                 </span>
                 <span className="neo-badge bg-slate-100 text-slate-700 border-neo-dark">
                   {institutionName}
@@ -302,11 +292,11 @@ export function ProductStore() {
 
               <div className="pt-1 flex flex-wrap items-center gap-4 text-xs font-mono text-slate-500">
                 <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-neo-brand" /> Cookies HttpOnly & LGPD
+                  <ShieldCheck className="w-4 h-4 text-neo-brand" /> Protegido pela LGPD
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-neo-yellow" /> Compensação Instantânea SSE
+                  <Sparkles className="w-4 h-4 text-neo-brand" /> Liquidação Direta STN / PagTesouro
                 </span>
               </div>
             </div>
@@ -332,7 +322,7 @@ export function ProductStore() {
             <button
               type="button"
               onClick={() => setSelectedCategory('ALL')}
-              className={`px-3 py-2 text-xs font-heading font-bold uppercase tracking-wider border-2 transition-all cursor-pointer ${
+              className={`px-3 py-2 text-xs font-heading font-semibold border-2 transition-all cursor-pointer ${
                 selectedCategory === 'ALL'
                   ? 'bg-neo-dark text-white border-neo-dark shadow-neo-xs'
                   : 'bg-white text-slate-700 border-slate-300 hover:border-neo-dark'
@@ -346,7 +336,7 @@ export function ProductStore() {
                 key={cat.key}
                 type="button"
                 onClick={() => setSelectedCategory(cat.key)}
-                className={`px-3 py-2 text-xs font-heading font-bold uppercase tracking-wider border-2 transition-all cursor-pointer ${
+                className={`px-3 py-2 text-xs font-heading font-semibold border-2 transition-all cursor-pointer ${
                   selectedCategory === cat.key
                     ? 'bg-neo-yellow text-neo-dark border-neo-dark shadow-neo-xs'
                     : 'bg-white text-slate-700 border-slate-300 hover:border-neo-dark'
@@ -391,7 +381,7 @@ export function ProductStore() {
               {isLoading ? (
                 <div className="py-16 text-center space-y-3">
                   <div className="w-10 h-10 border-4 border-neo-brand border-t-transparent rounded-full animate-spin mx-auto" />
-                  <p className="font-heading font-bold text-xs uppercase text-slate-500 tracking-wider">
+                  <p className="font-heading font-semibold text-xs text-slate-500">
                     Consultando catálogo no servidor do IFNMG...
                   </p>
                 </div>
@@ -418,7 +408,7 @@ export function ProductStore() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {filteredProducts.map((product) => {
                     const inCartItem = cartItems.find((i) => i.id === product.id);
-                    const accentColor = product.color || '#10B981';
+                    const accentColor = getCategoryColor(product.category, product.color);
 
                     return (
                       <div
@@ -438,7 +428,7 @@ export function ProductStore() {
                                 className="neo-badge text-neo-dark border-neo-dark"
                                 style={{ backgroundColor: `${accentColor}33` }}
                               >
-                                {getCategoryDisplayName(product.category)}
+                                {product.categoryDisplayName || getCategoryDisplayName(product.category)}
                               </span>
                               <span className="text-[10px] font-mono text-slate-600 font-bold px-1.5 py-0.5 bg-slate-100 border border-slate-300">
                                 SISGRU #{product.codeService}
@@ -613,7 +603,7 @@ export function ProductStore() {
                       </span>
                     </div>
                     <div className="flex justify-between items-baseline pt-2 border-t border-slate-200">
-                      <span className="font-heading font-bold text-xs uppercase tracking-wider text-neo-dark">
+                      <span className="font-heading font-bold text-xs text-neo-dark">
                         Total a Pagar:
                       </span>
                       <span className="text-2xl font-mono font-bold text-neo-dark">
@@ -663,12 +653,12 @@ export function ProductStore() {
                           .
                         </p>
                         <span className="text-[10px] font-mono text-emerald-800 block">
-                          🛡️ Emissão fiscal automatizada via credencial institucional (sem exposição de CPF).
+                          Emissão fiscal automatizada via credencial institucional (sem exposição de CPF).
                         </span>
                       </div>
 
                       <div className="space-y-2">
-                        <label className="block text-xs font-heading font-bold uppercase text-neo-dark">
+                        <label className="block text-xs font-heading font-semibold text-neo-dark">
                           Como deseja prosseguir com o pagamento?
                         </label>
                         
@@ -690,8 +680,8 @@ export function ProductStore() {
                               className="mt-0.5 accent-neo-dark"
                             />
                             <div>
-                              <span className="font-heading font-bold text-xs uppercase text-neo-dark block">
-                                ⚡ Gerar Guia PagTesouro Agora
+                              <span className="font-heading font-bold text-xs text-neo-dark block">
+                                Gerar Guia PagTesouro Agora
                               </span>
                               <p className="text-[11px] text-slate-600 mt-0.5 font-sans leading-snug">
                                 Abre instantaneamente o ambiente oficial do PagTesouro (PIX, Cartão ou Boleto GRU) para quitação imediata.
@@ -718,8 +708,8 @@ export function ProductStore() {
                               className="mt-0.5 accent-neo-dark"
                             />
                             <div>
-                              <span className="font-heading font-bold text-xs uppercase text-neo-dark block">
-                                🕒 Salvar Pedido e Pagar Depois
+                              <span className="font-heading font-bold text-xs text-neo-dark block">
+                                Salvar Pedido e Pagar Depois
                               </span>
                               <p className="text-[11px] text-slate-600 mt-0.5 font-sans leading-snug">
                                 Registra o pedido na sua conta. Você poderá emitir a guia a qualquer momento acessando "Minha Carteira".

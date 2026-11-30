@@ -12,6 +12,16 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'icons-vendor': ['lucide-react'],
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     proxy: {
@@ -51,17 +61,12 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
-      '/users': {
-        target: targetServer,
-        changeOrigin: true,
-        secure: false,
-      },
-      '/config': {
-        target: targetServer,
-        changeOrigin: true,
-        secure: false,
-      },
       '/actuator': {
+        target: targetServer,
+        changeOrigin: true,
+        secure: false,
+      },
+      '/users': {
         target: targetServer,
         changeOrigin: true,
         secure: false,

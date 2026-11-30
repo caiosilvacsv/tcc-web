@@ -39,18 +39,19 @@ export async function api<T>(endpoint: string, options: RequestOptions = {}): Pr
     });
 
     if (response.status === 401) {
-      sessionStorage.removeItem('auth-session');
-      localStorage.removeItem('auth-data');
-
       const pathname = window.location.pathname;
       const isPublicPage =
         pathname.startsWith('/login') ||
         pathname.startsWith('/register') ||
         pathname.startsWith('/reset-password') ||
         pathname.startsWith('/store') ||
+        pathname.startsWith('/privacidade') ||
+        pathname.startsWith('/termos') ||
         pathname === '/';
 
       if (!skipAuthRedirect && !isPublicPage) {
+        sessionStorage.removeItem('auth-session');
+        localStorage.removeItem('auth-data');
         window.location.href = '/login';
       }
       throw new Error('Sessão expirada ou credenciais inválidas. Faça login novamente.');
